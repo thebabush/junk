@@ -1,6 +1,9 @@
 [workspace]
 resolver = "3"
 members = ["crates/*"]
+# The desktop demo is its own workspace so that eframe's dependency tree is never built by
+# a workspace-wide command; see apps/junk-live-gui/README.md.
+exclude = ["apps/junk-live-gui"]
 
 [workspace.package]
 edition = "2024"

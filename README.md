@@ -5,7 +5,7 @@ sans-I/O `Driver`: a state machine that is fed bytes, timer ticks and requests a
 with bytes to send, timers to set and typed results. It never touches a radio or a clock.
 A `Link` carries the bytes (BLE GATT or Bluetooth Classic RFCOMM), `junk-pump` is the one
 loop that joins the two, and the command line tool and experimental FFI bindings on top
-stay thin. There is no app or GUI. The pure drivers are tested by replaying captured or
+stay thin. There is no app; the one GUI is an optional desktop demo outside the workspace. The pure drivers are tested by replaying captured or
 synthetic sessions, with no hardware.
 
 The reasoning and the layering are in [`SPEC.md`](SPEC.md), the design document. Protocol
@@ -109,6 +109,9 @@ Checks before sending a change are in [`CONTRIBUTING.md`](CONTRIBUTING.md).
 - `junk-rfcomm`: a `Link` over Bluetooth Classic RFCOMM, macOS only; the one crate allowed `unsafe`.
 - `junk-app`: what a shell asks of a ring: the sync and live scripts and the samples they collect.
 - `junk-cli`: the `junk` command line tool.
+- `apps/junk-live-gui`: an optional desktop demo (egui) of a Colmi ring's live heart rate:
+  smoothed, placed in a training zone, plotted, and turned into sound. Its own workspace, so
+  no workspace-wide command builds it; see [`apps/junk-live-gui/README.md`](apps/junk-live-gui/README.md).
 - `junk-ffi`: experimental uniffi bindings for Colmi scan, sync and live sessions. No app is
   included and operation on a real iPhone has not been verified. Binding-generation commands
   are in the crate's documentation.

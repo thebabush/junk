@@ -13,6 +13,13 @@ cargo build -p junk-core -p junk-fake -p junk-trace -p junk-colmi -p junk-soundc
 uv run --with pytest pytest tools
 ```
 
+The desktop demo under `apps/junk-live-gui` is its own workspace and is not covered by the
+commands above or by CI. If you touch it, run the same checks from its directory:
+
+```sh
+cd apps/junk-live-gui && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test
+```
+
 Rust 1.88 or newer. On Linux the BLE crate needs `libdbus-1-dev` and `pkg-config`.
 
 Tests that need a device are manual. The replay tests, which feed recorded traces through the
