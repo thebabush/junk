@@ -285,10 +285,13 @@ junk/
 ```
 
 Dependencies, pinned at spec time: binrw 0.15, btleplug 0.13, uniffi 0.32, tokio, uuid.
-`junk-cli` adds clap, chrono, anyhow and serde_json; `junk-ffi` adds thiserror; `junk-rfcomm` adds the
-objc2 family, target-gated to macOS. Only the shells and the transports are allowed
-dependencies beyond those: `junk-core`, `junk-colmi`, `junk-soundcore`, `junk-sony` and `junk-trace` have
-none but `binrw`, `serde`, `uuid` and each other.
+`junk-app` adds anyhow and chrono; `junk-cli` adds anyhow, clap and serde_json; `junk-ffi` adds
+anyhow and thiserror; `junk-ble` adds futures; `junk-rfcomm` adds the objc2 family,
+target-gated to macOS. Only the shells, the transports and `junk-app` are allowed
+dependencies beyond those: `junk-core`, `junk-colmi`, `junk-soundcore`, `junk-sony`,
+`junk-fake` and `junk-trace` have none but `binrw`, `serde`, `uuid` and each other.
+`turboflex.kdl` at the root states these rules, and the layering of §3, at the level of
+modules; `turboflex check` against it reports any edge that breaks them.
 `deku` was considered; `binrw`'s `#[bw(calc)]` / `#[br(import)]` fit these frames better.
 
 ### The transports

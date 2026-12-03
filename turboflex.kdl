@@ -1,0 +1,227 @@
+// junk's architecture: the layering of SPEC.md §3 and §4, as rules.
+//
+// core is the contract every crate builds on. The device families (colmi, sony, soundcore,
+// fake) and the trace format sit on it and stay pure: no runtime, no clock, no radio, no
+// filesystem, nothing of std beyond core and alloc. pump is the one loop; ble and rfcomm are
+// the links; app is the scripts; cli and ffi are the shells. The desktop demo under apps/ is
+// its own workspace and is not checked here.
+//
+// Every crate the code reaches is placed: a dependency nobody has placed falls into "other",
+// and any edge to it is a divergence until a rule says where it belongs.
+//
+// Check with:
+//   turboflex-driver . --out <facts-dir> --all-targets
+//   turboflex check --facts <facts-dir> turboflex.kdl
+
+// uuid is part of the contract: core re-exports it as junk_core::Uuid, and every GATT map is
+// written in it. core and alloc are what a no_std + alloc crate has.
+foundation "core" "uuid" "lang"
+
+// ---- The workspace
+
+component "core" {
+    doc "The contract: Driver and Link traits, Input/Output, channels, GATT maps, model primitives"
+    modules "junk_core" "junk_core::**"
+}
+
+component "trace" {
+    doc "The trace format and the generic replay harness"
+    modules "junk_trace" "junk_trace::**"
+}
+
+component "colmi" {
+    doc "The Colmi ring family; its own patterns are the crate root and the GATT map"
+    modules "junk_colmi" "junk_colmi::gatt" "junk_colmi::gatt::**"
+    component "wire" {
+        doc "Bytes to frames and typed payloads; knows nothing about sequencing (SPEC §3.2)"
+        modules "junk_colmi::wire" "junk_colmi::wire::**"
+    }
+    component "measure" {
+        doc "The measurement model the ring emits"
+        modules "junk_colmi::measure" "junk_colmi::measure::**"
+    }
+    component "proto" {
+        doc "Transactions, dialects and the Driver impl (SPEC §3.3, §3.4)"
+        modules "junk_colmi::proto" "junk_colmi::proto::**"
+    }
+    component "replay" {
+        doc "The trace adapter that lets the replay harness drive the driver"
+        modules "junk_colmi::replay" "junk_colmi::replay::**"
+    }
+}
+
+component "sony" {
+    doc "The Sony WH-1000XM4 family"
+    modules "junk_sony" "junk_sony::**"
+}
+
+component "soundcore" {
+    doc "The Soundcore Motion 300 family"
+    modules "junk_soundcore" "junk_soundcore::**"
+}
+
+component "fake" {
+    doc "A toy family that proves core is generic"
+    modules "junk_fake" "junk_fake::**"
+}
+
+component "pump" {
+    doc "The one loop joining a Driver and a Link; recording, replay and framed links"
+    modules "junk_pump" "junk_pump::**"
+}
+
+component "ble" {
+    doc "A Link over btleplug; the only crate that names btleplug's types"
+    modules "junk_ble" "junk_ble::**"
+}
+
+component "rfcomm" {
+    doc "A Link over Bluetooth Classic RFCOMM through IOBluetooth; the one unsafe crate"
+    modules "junk_rfcomm" "junk_rfcomm::**"
+}
+
+component "rfcomm-probe" {
+    doc "The RFCOMM probe example (crates/junk-rfcomm/examples/probe.rs)"
+    modules "probe" "probe::**"
+}
+
+component "app" {
+    doc "The sync and live scripts, the samples they collect and the words they report"
+    modules "junk_app" "junk_app::**"
+}
+
+component "cli" {
+    doc "The junk command line tool"
+    modules "junk" "junk::**"
+}
+
+component "ffi" {
+    doc "uniffi bindings for scan, sync and live"
+    modules "junk_ffi" "junk_ffi::**" "uniffi_bindgen" "uniffi_bindgen::**"
+}
+
+// The integration-test crates (crates/*/tests). Their module paths are just their file
+// names, several repeat across crates, and every edge they have is test-only, which the
+// policy does not check: this component only keeps them from being reported as unmapped.
+component "itests" {
+    doc "Integration-test crates; every edge is test-only"
+    modules "body" "channel_link" "converted" "driver" "fixtures" "framed" "payload" "proto" "proto_data" "pump" "record" "recorded" "replay" "sony" "trace_link"
+    modules "body::**" "channel_link::**" "converted::**" "driver::**" "fixtures::**" "framed::**" "payload::**" "proto::**" "proto_data::**" "pump::**" "record::**" "recorded::**" "replay::**" "sony::**" "trace_link::**"
+}
+
+// ---- What the workspace depends on
+
+external "lang" {
+    doc "core and alloc: what a no_std + alloc crate has"
+    crates "core" "alloc"
+}
+
+external "uuid" {
+    crates "uuid"
+}
+
+// The codecs the pure crates may use (SPEC §4: binrw, serde and each other).
+external "codec" {
+    doc "Declarative binary and data formats"
+    crates "binrw" "binrw_*" "serde" "serde_*"
+}
+
+// The rest of std. The more specific externals below claim the parts that matter on their
+// own: a module or item pattern beats this crate pattern.
+external "std" {
+    doc "The rest of std: what the no_std crates must never reach"
+    crates "std"
+}
+
+external "clock" {
+    doc "Reading a clock, which a driver never does (SPEC §3.1). Duration lives in core::time"
+    modules "std::time" "std::time::**"
+    // chrono's entities sit at their re-export paths (module chrono), so name the items.
+    items "chrono::Local::now" "chrono::Utc::now"
+}
+
+external "threads" {
+    doc "OS threads: the RFCOMM main-run-loop shape (SPEC §4, the transports)"
+    modules "std::thread" "std::thread::**"
+}
+
+external "console" {
+    doc "stdout and stderr, through print! and eprintln!"
+    items "std::io::_print" "std::io::_eprint"
+}
+
+// std::io itself stays in "std": io::Result is what thread::Builder::spawn returns.
+external "io" {
+    doc "Filesystem, paths, processes, network and signals, through std or tokio"
+    modules "std::fs" "std::fs::**" "std::process" "std::process::**" "std::net" "std::net::**" "std::path" "std::path::**"
+    modules "tokio::fs" "tokio::fs::**" "tokio::process" "tokio::process::**" "tokio::net" "tokio::net::**" "tokio::signal" "tokio::signal::**"
+}
+
+external "env" {
+    doc "Environment variables"
+    modules "std::env" "std::env::**"
+}
+
+// tokio::time stays here: pump owns the timers, and app times out on what it waits for.
+external "runtime" {
+    doc "The async runtime and its helpers"
+    crates "tokio" "tokio_*" "futures" "futures_*"
+}
+
+external "btleplug" {
+    crates "btleplug"
+}
+
+external "objc" {
+    doc "The Objective-C bindings IOBluetooth is reached through"
+    crates "objc2" "objc2_*" "block2" "dispatch2"
+}
+
+external "errors" {
+    crates "anyhow" "thiserror" "thiserror_impl"
+}
+
+external "time" {
+    doc "Calendars and zones"
+    crates "chrono"
+}
+
+external "cli-libs" {
+    crates "clap" "clap_*" "serde_json"
+}
+
+external "bindings" {
+    doc "uniffi and what its scaffolding pulls in"
+    crates "uniffi" "uniffi_*" "async_compat" "bytes" "static_assertions"
+}
+
+// The grammar has no bare "*", so one prefix per letter. Exact names and longer prefixes
+// above win over these.
+external "other" {
+    doc "Any crate nobody has placed yet: every edge to it is a divergence"
+    crates "a*" "b*" "c*" "d*" "e*" "f*" "g*" "h*" "i*" "j*" "k*" "l*" "m*" "n*" "o*" "p*" "q*" "r*" "s*" "t*" "u*" "v*" "w*" "x*" "y*" "z*"
+}
+
+// ---- Rules
+
+// The pure layers. Only replay knows the trace format: the wire layer has no notion of a
+// session (SPEC §3.2), and the protocol layer is fed bytes, not traces.
+allow "core" -> "codec"
+allow "colmi.wire" -> "codec" "colmi.measure"
+allow "colmi.measure" -> "codec"
+allow "colmi.proto" -> "colmi.wire" "colmi.measure"
+allow "colmi.replay" -> "colmi.proto" "colmi.wire" "trace"
+allow "sony" -> "codec"
+
+// The loop and the links. Both links print what they drop when a debug variable is set.
+allow "pump" -> "trace" "runtime" "std"
+allow "ble" -> "btleplug" "runtime" "std" "env" "console"
+allow "rfcomm" -> "objc" "runtime" "std" "env" "console" "threads" "clock"
+allow "rfcomm-probe" -> "rfcomm" "runtime" "std" "env" "console" "threads" "clock"
+
+// The scripts, generic over Link: no transport, no console, no filesystem.
+allow "app" -> "colmi" "pump" "trace" "runtime" "std" "errors" "time" "clock"
+
+// The shells. Neither names btleplug: junk-ble's API is all they see of the radio.
+allow "cli" -> "app" "colmi" "sony" "pump" "trace" "ble" "rfcomm" "runtime" "std" "errors" "cli-libs" "io" "console" "threads" "clock"
+allow "ffi" -> "app" "colmi" "ble" "runtime" "std" "errors" "bindings"
