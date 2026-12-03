@@ -11,6 +11,8 @@ use btleplug::api::{
     RetrievePeripheralsOptions, ScanFilter, ValueNotification, WriteType,
 };
 use btleplug::platform::{Adapter, Peripheral, PeripheralId};
+
+use crate::handle;
 use futures::stream::{Stream, StreamExt};
 use junk_core::{Bytes, Channel, ChannelSet, Dir, GattMap, Link, LinkError, LinkEvent, Uuid};
 use tokio::sync::mpsc;
@@ -37,7 +39,7 @@ struct Session {
 
 /// A [`Link`] over one btleplug peripheral. See the [crate docs](crate).
 ///
-/// Built by [`BleLink::open`] from a [`PeripheralId`] a [`scan`](crate::scan) reported;
+/// Built by [`BleLink::open`] from a [`PeripheralId`](crate::PeripheralId) a [`scan`](crate::scan) reported;
 /// connected, used and dropped by the pump like any other link. One link may be connected
 /// more than once: the pump runs again with the same link after a disconnect.
 pub struct BleLink {
@@ -59,25 +61,25 @@ impl BleLink {
     ///
     /// # Errors
     ///
-    /// [`BleError::NotFound`] if the adapter does not know `id`, [`BleError::Btleplug`] if
+    /// [`BleError::NotFound`] if the adapter does not know `id`, [`BleError::Backend`] if
     /// btleplug fails.
     pub async fn open(
-        adapter: &Adapter,
-        id: &PeripheralId,
+        adapter: &handle::Adapter,
+        id: &handle::PeripheralId,
         config: BleConfig,
     ) -> Result<BleLink, BleError> {
-        let peripheral = match adapter.peripheral(id).await {
+        let peripheral = match adapter.0.peripheral(&id.0).await {
             Ok(peripheral) => peripheral,
             Err(btleplug::Error::DeviceNotFound) => return Err(BleError::NotFound(id.clone())),
-            Err(err) => return Err(BleError::Btleplug(err)),
+            Err(err) => return Err(BleError::from(err)),
         };
         let name = peripheral
             .properties()
             .await?
             .and_then(|properties| properties.local_name);
         Ok(BleLink {
-            adapter: adapter.clone(),
-            id: id.clone(),
+            adapter: adapter.0.clone(),
+            id: id.0.clone(),
             peripheral,
             config,
             name,
@@ -228,17 +230,17 @@ pub struct Inspection {
 ///
 /// # Errors
 ///
-/// [`BleError::NotFound`] if the adapter does not know `id`, [`BleError::Btleplug`] if
+/// [`BleError::NotFound`] if the adapter does not know `id`, [`BleError::Backend`] if
 /// connecting or discovering fails.
 pub async fn inspect(
-    adapter: &Adapter,
-    id: &PeripheralId,
+    adapter: &handle::Adapter,
+    id: &handle::PeripheralId,
     read: &[Uuid],
 ) -> Result<Inspection, BleError> {
-    let peripheral = match adapter.peripheral(id).await {
+    let peripheral = match adapter.0.peripheral(&id.0).await {
         Ok(peripheral) => peripheral,
         Err(btleplug::Error::DeviceNotFound) => return Err(BleError::NotFound(id.clone())),
-        Err(err) => return Err(BleError::Btleplug(err)),
+        Err(err) => return Err(BleError::from(err)),
     };
     peripheral.connect().await?;
     let inspected = async {

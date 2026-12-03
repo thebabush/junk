@@ -32,13 +32,14 @@
 
 mod config;
 mod error;
+mod handle;
 mod link;
 mod resolve;
 mod scan;
 
-pub use btleplug::platform::{Adapter, PeripheralId};
 pub use config::{BleConfig, DEFAULT_ASSUMED_MTU, DEFAULT_SCAN_TIMEOUT};
-pub use error::BleError;
+pub use error::{BackendError, BleError};
+pub use handle::{Adapter, PeripheralId};
 pub use link::{BleLink, Inspection, inspect};
 pub use resolve::{CharInfo, Resolution, resolve};
 pub use scan::{Found, Radio, adapter, choose, describe, name_of, radio, scan};

@@ -3,8 +3,7 @@
 use std::fmt;
 use std::fmt::Write as _;
 
-use btleplug::platform::PeripheralId;
-
+use crate::PeripheralId;
 use crate::scan::{Found, Radio, describe};
 
 /// Why [`adapter`](crate::adapter), [`scan`](crate::scan) or
@@ -33,8 +32,27 @@ pub enum BleError {
         /// The ones that matched, in the order the scan saw them.
         candidates: Vec<Found>,
     },
-    /// btleplug failed, for a reason of its own.
-    Btleplug(btleplug::Error),
+    /// The Bluetooth backend failed, for a reason of its own.
+    Backend(BackendError),
+}
+
+/// A failure inside the Bluetooth backend (btleplug), kept opaque so a shell names only
+/// `junk-ble`'s API. It is transparent: its text and its
+/// [`source`](std::error::Error::source) are the backend error's own, so a chain printed
+/// end to end says each cause once.
+#[derive(Debug)]
+pub struct BackendError(pub(crate) btleplug::Error);
+
+impl fmt::Display for BackendError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.0.fmt(f)
+    }
+}
+
+impl std::error::Error for BackendError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        self.0.source()
+    }
 }
 
 impl fmt::Display for BleError {
@@ -59,7 +77,7 @@ impl fmt::Display for BleError {
                 }
                 write!(f, "several rings found:{list}")
             }
-            BleError::Btleplug(err) => write!(f, "bluetooth error: {err}"),
+            BleError::Backend(err) => write!(f, "bluetooth error: {err}"),
         }
     }
 }
@@ -72,14 +90,14 @@ impl std::error::Error for BleError {
             | BleError::RadioOff { .. }
             | BleError::NoRing { .. }
             | BleError::SeveralRings { .. } => None,
-            BleError::Btleplug(err) => Some(err),
+            BleError::Backend(err) => Some(err),
         }
     }
 }
 
 impl From<btleplug::Error> for BleError {
     fn from(err: btleplug::Error) -> Self {
-        BleError::Btleplug(err)
+        BleError::Backend(BackendError(err))
     }
 }
 
@@ -91,7 +109,10 @@ mod tests {
     fn display_and_source() {
         let err = BleError::from(btleplug::Error::NotConnected);
         assert_eq!(err.to_string(), "bluetooth error: Not connected");
-        assert!(std::error::Error::source(&err).is_some());
+        let source = std::error::Error::source(&err).expect("the backend's error is the source");
+        assert_eq!(source.to_string(), "Not connected");
+        // Transparent: no second link repeating the same text.
+        assert!(source.source().is_none());
         assert_eq!(BleError::NoAdapter.to_string(), "no Bluetooth adapter");
         assert!(std::error::Error::source(&BleError::NoAdapter).is_none());
     }

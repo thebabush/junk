@@ -110,6 +110,15 @@ pub fn date_of(at: Timestamp) -> String {
     )
 }
 
+/// `at` as ISO 8601 with its offset, the text the CSVs carry, or `?` if the format cannot
+/// hold it (a year past 9999): a reading is still worth showing when its clock is nonsense.
+///
+/// The text of [`stamp_of`], for a shell that wants the words and not the trace's type.
+#[must_use]
+pub fn iso_of(at: Timestamp) -> String {
+    stamp_of(at).map_or_else(|_| "?".to_owned(), |stamp| stamp.to_string())
+}
+
 /// A stamp source for a recording link: the wall clock, read at every call.
 ///
 /// A reading the format cannot carry (a year past 9999) repeats the previous stamp rather
@@ -211,13 +220,13 @@ mod tests {
             Ok("2026-07-02T03:07:00.000+00:00".to_owned())
         );
         assert_eq!(date_of(FIXTURE_DAY), "2026-07-02");
-        assert_eq!(
-            date_of(Timestamp {
-                local_minute: i64::MAX,
-                utc_offset_min: 0,
-            }),
-            "?"
-        );
+        assert_eq!(iso_of(later), "2026-07-02T03:07:00.000+00:00");
+        let nonsense = Timestamp {
+            local_minute: i64::MAX,
+            utc_offset_min: 0,
+        };
+        assert_eq!(date_of(nonsense), "?");
+        assert_eq!(iso_of(nonsense), "?");
     }
 
     #[test]

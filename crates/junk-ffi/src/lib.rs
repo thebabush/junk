@@ -114,7 +114,7 @@ impl From<BleError> for JunkError {
             BleError::NoAdapter
             | BleError::NotFound(_)
             | BleError::SeveralRings { .. }
-            | BleError::Btleplug(_) => JunkError::Bluetooth { message },
+            | BleError::Backend(_) => JunkError::Bluetooth { message },
         }
     }
 }

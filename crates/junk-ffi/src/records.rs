@@ -11,7 +11,7 @@
 //! - `at_utc_ms` is the true instant, milliseconds since the epoch (the local minute less
 //!   the offset), for plotting and for ordering against anything else the phone knows.
 
-use junk_app::{Device, Samples, Session, stamp_of};
+use junk_app::{Device, Samples, Session, iso_of};
 use junk_colmi::Source;
 use junk_colmi::wire::WorkoutTag;
 use junk_core::Timestamp;
@@ -98,7 +98,7 @@ pub struct HrSample {
 impl From<&junk_colmi::HrSample> for HrSample {
     fn from(sample: &junk_colmi::HrSample) -> HrSample {
         HrSample {
-            at: iso(sample.at),
+            at: iso_of(sample.at),
             at_utc_ms: utc_ms(sample.at),
             bpm: sample.bpm.into(),
             source: sample.source.into(),
@@ -126,7 +126,7 @@ pub struct StepBucket {
 impl From<&junk_colmi::StepBucket> for StepBucket {
     fn from(bucket: &junk_colmi::StepBucket) -> StepBucket {
         StepBucket {
-            start: iso(bucket.start),
+            start: iso_of(bucket.start),
             start_utc_ms: utc_ms(bucket.start),
             // A bucket is an hour; the clamp is for a span no ring would ever report.
             span_s: u32::try_from(bucket.span.as_secs()).unwrap_or(u32::MAX),
@@ -151,7 +151,7 @@ pub struct Spo2Sample {
 impl From<&junk_colmi::Spo2Sample> for Spo2Sample {
     fn from(sample: &junk_colmi::Spo2Sample) -> Spo2Sample {
         Spo2Sample {
-            at: iso(sample.at),
+            at: iso_of(sample.at),
             at_utc_ms: utc_ms(sample.at),
             percent: sample.percent.get(),
         }
@@ -172,7 +172,7 @@ pub struct HrvSample {
 impl From<&junk_colmi::HrvSample> for HrvSample {
     fn from(sample: &junk_colmi::HrvSample) -> HrvSample {
         HrvSample {
-            at: iso(sample.at),
+            at: iso_of(sample.at),
             at_utc_ms: utc_ms(sample.at),
             value: sample.value,
         }
@@ -193,7 +193,7 @@ pub struct StressSample {
 impl From<&junk_colmi::StressSample> for StressSample {
     fn from(sample: &junk_colmi::StressSample) -> StressSample {
         StressSample {
-            at: iso(sample.at),
+            at: iso_of(sample.at),
             at_utc_ms: utc_ms(sample.at),
             value: sample.value,
         }
@@ -214,7 +214,7 @@ pub struct TempSample {
 impl From<&junk_colmi::TempSample> for TempSample {
     fn from(sample: &junk_colmi::TempSample) -> TempSample {
         TempSample {
-            at: iso(sample.at),
+            at: iso_of(sample.at),
             at_utc_ms: utc_ms(sample.at),
             deci_celsius: sample.deci_celsius,
         }
@@ -293,8 +293,8 @@ impl From<&junk_colmi::SleepSession> for SleepSession {
             .local_minute
             .saturating_sub(session.start.local_minute);
         SleepSession {
-            start: iso(session.start),
-            end: iso(session.end),
+            start: iso_of(session.start),
+            end: iso_of(session.end),
             start_utc_ms: utc_ms(session.start),
             end_utc_ms: utc_ms(session.end),
             // A session that ends before it starts is not one; it reads as lasting nothing.
@@ -505,14 +505,6 @@ impl From<&Session> for LiveResult {
     }
 }
 
-/// `at` as the text the CSVs carry: ISO 8601 with the ring's offset.
-///
-/// A time the format cannot hold (a year past 9999) is `?`, as [`junk_app::date_of`]
-/// writes it: a reading is still worth showing when its clock is nonsense.
-fn iso(at: Timestamp) -> String {
-    stamp_of(at).map_or_else(|_| "?".to_owned(), |stamp| stamp.to_string())
-}
-
 /// `at` as true milliseconds since the epoch: the local minute less its offset.
 fn utc_ms(at: Timestamp) -> i64 {
     at.to_utc_minute().saturating_mul(MS_PER_MINUTE)
@@ -531,7 +523,7 @@ mod tests {
 
     #[test]
     fn a_time_crosses_as_its_own_wall_clock_and_as_the_instant_it_was() {
-        assert_eq!(iso(AT), "2026-09-06T00:00:00.000-04:00");
+        assert_eq!(iso_of(AT), "2026-09-06T00:00:00.000-04:00");
         assert_eq!(utc_ms(AT), 1_788_667_200_000);
         // Midnight UTC-4 is four hours later than midnight UTC.
         assert_eq!(
@@ -543,7 +535,7 @@ mod tests {
         );
         // A year the stamp format cannot write still leaves a showable sample.
         assert_eq!(
-            iso(Timestamp {
+            iso_of(Timestamp {
                 local_minute: i64::MAX,
                 utc_offset_min: 0,
             }),

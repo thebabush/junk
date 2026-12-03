@@ -6,16 +6,16 @@ use std::collections::HashSet;
 use btleplug::api::{
     Central, CentralState, Manager as _, Peripheral as _, RetrievePeripheralsOptions, ScanFilter,
 };
-use btleplug::platform::{Adapter, Manager, PeripheralId};
+use btleplug::platform::Manager;
 use junk_core::{GattMap, Uuid};
 
-use crate::{BleConfig, BleError};
+use crate::{Adapter, BleConfig, BleError, PeripheralId};
 
 /// The machine's first Bluetooth adapter.
 ///
 /// # Errors
 ///
-/// [`BleError::NoAdapter`] if there is none, [`BleError::Btleplug`] if btleplug fails.
+/// [`BleError::NoAdapter`] if there is none, [`BleError::Backend`] if btleplug fails.
 pub async fn adapter() -> Result<Adapter, BleError> {
     let manager = Manager::new().await?;
     manager
@@ -23,6 +23,7 @@ pub async fn adapter() -> Result<Adapter, BleError> {
         .await?
         .into_iter()
         .next()
+        .map(Adapter)
         .ok_or(BleError::NoAdapter)
 }
 
@@ -45,9 +46,9 @@ pub enum Radio {
 ///
 /// # Errors
 ///
-/// [`BleError::Btleplug`] if the adapter will not say.
+/// [`BleError::Backend`] if the adapter will not say.
 pub async fn radio(adapter: &Adapter) -> Result<Radio, BleError> {
-    Ok(match adapter.adapter_state().await? {
+    Ok(match adapter.0.adapter_state().await? {
         CentralState::PoweredOn => Radio::On,
         CentralState::PoweredOff => Radio::Off,
         CentralState::Unknown => Radio::Unknown,
@@ -81,7 +82,7 @@ pub struct Found {
 ///
 /// # Errors
 ///
-/// [`BleError::Btleplug`] if starting or stopping the scan, or listing what it found, fails.
+/// [`BleError::Backend`] if starting or stopping the scan, or listing what it found, fails.
 /// A platform that cannot hand over connected peripherals is not an error: only the scan's
 /// results are reported then.
 pub async fn scan(
@@ -95,6 +96,7 @@ pub async fn scan(
         return Err(BleError::RadioOff { radio });
     }
     let wanted = wanted_services(gatt);
+    let adapter = &adapter.0;
     adapter
         .start_scan(ScanFilter {
             services: wanted.clone(),
@@ -117,7 +119,7 @@ pub async fn scan(
             continue;
         }
         found.push(Found {
-            id,
+            id: PeripheralId(id),
             name: properties.local_name,
             rssi: properties.rssi,
             services: properties.services,
@@ -144,7 +146,7 @@ pub async fn scan(
             None => (None, None, Vec::new()),
         };
         found.push(Found {
-            id,
+            id: PeripheralId(id),
             name,
             rssi,
             services: if advertised.is_empty() {

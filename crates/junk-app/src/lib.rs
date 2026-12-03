@@ -31,7 +31,7 @@ mod samples;
 mod session;
 mod words;
 
-pub use clock::{Clock, date_of, stamp_of, wall_clock};
+pub use clock::{Clock, date_of, iso_of, stamp_of, wall_clock};
 pub use samples::Samples;
 pub use session::{Device, Progress, Run, Session, Workout, describe_req, drive, live, sync};
 pub use words::{
